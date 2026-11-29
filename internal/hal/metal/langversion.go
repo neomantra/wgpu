@@ -57,14 +57,27 @@ func operatingSystemVersion() mslmap.OSVersion {
 // adapter's compile options: MTLCompileOptions.languageVersion at the MSL
 // version the source was written for, and preserveInvariance where it
 // exists. It returns the library, or 0 and the NSError (autoreleased).
-func (d *Device) newLibraryWithSource(source string) (library, nsError ID) {
+func (d *Device) newLibraryWithSource(source string, safeMath bool) (library, nsError ID) {
 	str := NSString(source)
 	defer Release(str)
 
 	compile := d.adapter.compileOptions
 	options := MsgSend(MsgSend(ID(GetClass("MTLCompileOptions")), Sel("alloc")), Sel("init"))
+	if options == 0 && safeMath {
+		return 0, 0
+	}
 	if options != 0 {
 		defer Release(options)
+		if safeMath {
+			// Metal added mathMode in macOS 15 and iOS 18.
+			setter := Sel("setMathMode:")
+			if MsgSendBool(options, Sel("respondsToSelector:"), uintptr(setter)) {
+				const mtlMathModeSafe = 0
+				msgSendVoid(options, setter, argUint64(mtlMathModeSafe))
+			} else {
+				msgSendVoid(options, Sel("setFastMathEnabled:"), argBool(false))
+			}
+		}
 		msgSendVoid(options, Sel("setLanguageVersion:"), argUint64(mslmap.CompileLanguageVersion(compile.mslVersion)))
 		if compile.preserveInvariance {
 			msgSendVoid(options, Sel("setPreserveInvariance:"), argBool(true))

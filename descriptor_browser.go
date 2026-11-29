@@ -92,6 +92,10 @@ type ShaderModuleDescriptor struct {
 	Label string
 	WGSL  string   // WGSL source code
 	SPIRV []uint32 // SPIR-V bytecode (alternative to WGSL)
+
+	// MetalSafeMath disables unsafe floating-point arithmetic optimizations
+	// for this module on the pure Go Metal backend. Other backends ignore it.
+	MetalSafeMath bool
 }
 
 // CommandEncoderDescriptor describes command encoder creation.

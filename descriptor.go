@@ -193,12 +193,17 @@ type ShaderModuleDescriptor struct {
 	Label string
 	WGSL  string   // WGSL source code
 	SPIRV []uint32 // SPIR-V bytecode (alternative to WGSL)
+
+	// MetalSafeMath disables unsafe floating-point arithmetic optimizations
+	// for this module on the pure Go Metal backend. Other backends ignore it.
+	MetalSafeMath bool
 }
 
 // toHAL converts a ShaderModuleDescriptor to a hal.ShaderModuleDescriptor.
 func (d *ShaderModuleDescriptor) toHAL() *hal.ShaderModuleDescriptor {
 	return &hal.ShaderModuleDescriptor{
-		Label: d.Label,
+		Label:         d.Label,
+		MetalSafeMath: d.MetalSafeMath,
 		Source: hal.ShaderSource{
 			WGSL:  d.WGSL,
 			SPIRV: d.SPIRV,
