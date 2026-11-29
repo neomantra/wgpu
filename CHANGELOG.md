@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Vulkan: render-pass attachment transitions are ordered after earlier writes.** A render pass that does not load
+  an attachment starts with an implicit layout transition from `UNDEFINED`, which is a write. With no subpass
+  dependency declared, that transition was not ordered after an earlier render pass's write to the same image, even
+  one in another submission, and the Khronos validation layer reported `SYNC-HAZARD-WRITE-AFTER-WRITE` for two
+  passes that clear the same attachment. Each render pass now declares one external dependency on the color
+  attachment output stage and the fragment test stages, for the attachment kinds it has.
+  `TestVulkanRepeatedAttachmentClear` covers it under synchronization validation.
+
 ## [0.35.15] - 2026-12-20
 
 ### Changed

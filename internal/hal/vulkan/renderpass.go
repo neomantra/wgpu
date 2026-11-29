@@ -175,17 +175,39 @@ func (c *RenderPassCache) createRenderPass(key RenderPassKey) (vk.RenderPass, er
 		}
 	}
 
-	// No explicit subpass dependencies — Vulkan handles implicit ones.
-	// This matches Rust wgpu which doesn't add explicit dependencies.
+	// Consecutive attachment uses can have the same tracked state. A clear
+	// still starts with an implicit transition from UNDEFINED, which is a
+	// write. Order that transition after earlier attachment operations, even
+	// when the previous render pass was in another submission.
+	var stages vk.PipelineStageFlags
+	var reads, writes vk.AccessFlags
+	for _, color := range key.Colors[:key.ColorCount] {
+		if color.Format != vk.FormatUndefined {
+			stages |= vk.PipelineStageFlags(vk.PipelineStageColorAttachmentOutputBit)
+			reads |= vk.AccessFlags(vk.AccessColorAttachmentReadBit)
+			writes |= vk.AccessFlags(vk.AccessColorAttachmentWriteBit)
+			break
+		}
+	}
+	if l.hasDepth {
+		stages |= vk.PipelineStageFlags(vk.PipelineStageEarlyFragmentTestsBit | vk.PipelineStageLateFragmentTestsBit)
+		reads |= vk.AccessFlags(vk.AccessDepthStencilAttachmentReadBit)
+		writes |= vk.AccessFlags(vk.AccessDepthStencilAttachmentWriteBit)
+	}
+	dependency := vk.SubpassDependency{
+		SrcSubpass: vk.SubpassExternal, DstSubpass: 0,
+		SrcStageMask: stages, DstStageMask: stages,
+		SrcAccessMask: writes, DstAccessMask: reads | writes,
+	}
 	createInfo := vk.RenderPassCreateInfo{
 		SType:           vk.StructureTypeRenderPassCreateInfo,
 		AttachmentCount: uint32(l.attachmentCount),
 		SubpassCount:    1,
 		PSubpasses:      &subpass,
-		DependencyCount: 0,
-		PDependencies:   nil,
 	}
 	if l.attachmentCount > 0 {
+		createInfo.DependencyCount = 1
+		createInfo.PDependencies = &dependency
 		createInfo.PAttachments = &l.attachments[0]
 	}
 
