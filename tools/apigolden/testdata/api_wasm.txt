@@ -602,6 +602,7 @@ type ShaderModuleDescriptor struct {
     Label string
     WGSL string
     SPIRV []uint32
+    MetalSafeMath bool
 }
 
 const ShaderStageCompute github.com/gogpu/gputypes.ShaderStage = 4

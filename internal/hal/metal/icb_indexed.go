@@ -180,7 +180,7 @@ kernel void wgpu_translate_indexed_icb(device const DrawIndexedArgs* args [[buff
 }
 `, indexType)
 
-	library, errorPtr := d.newLibraryWithSource(source)
+	library, errorPtr := d.newLibraryWithSource(source, false)
 	if library == 0 {
 		return indexedICBTranslator{}, fmt.Errorf("metal: indexed ICB translator compilation failed: %s", formatNSError(errorPtr))
 	}

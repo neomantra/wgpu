@@ -130,13 +130,7 @@ func (d *Device) CreateSampler(desc *SamplerDescriptor) (*Sampler, error) {
 func (d *Device) CreateShaderModule(desc *ShaderModuleDescriptor) (*ShaderModule, error) {
 	var halDesc *hal.ShaderModuleDescriptor
 	if desc != nil {
-		halDesc = &hal.ShaderModuleDescriptor{
-			Label: desc.Label,
-			Source: hal.ShaderSource{
-				WGSL:  desc.WGSL,
-				SPIRV: desc.SPIRV,
-			},
-		}
+		halDesc = desc.toHAL()
 	}
 	impl, err := d.impl.CreateShaderModule(halDesc)
 	if err != nil {

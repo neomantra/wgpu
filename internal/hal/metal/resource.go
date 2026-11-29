@@ -126,6 +126,7 @@ func (s *Sampler) NativeHandle() uintptr { return uintptr(s.raw) }
 // Reference: Rust wgpu-hal metal/device.rs:138-145 (load_shader takes
 // `layout: &super::PipelineLayout`).
 type ShaderModule struct {
+	safeMath       bool
 	source         hal.ShaderSource
 	irModule       *shaderir.Module // nil unless the module was created from WGSL
 	device         *Device

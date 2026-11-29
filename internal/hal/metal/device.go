@@ -620,7 +620,7 @@ func (d *Device) DestroyPipelineLayout(layout hal.PipelineLayout) {
 func (d *Device) CreateShaderModule(desc *hal.ShaderModuleDescriptor) (hal.ShaderModule, error) {
 	if desc.Source.WGSL == "" {
 		// No WGSL source - just store the descriptor for later
-		return &ShaderModule{source: desc.Source, device: d}, nil
+		return &ShaderModule{source: desc.Source, device: d, safeMath: desc.MetalSafeMath}, nil
 	}
 
 	start := time.Now()
@@ -640,6 +640,7 @@ func (d *Device) CreateShaderModule(desc *hal.ShaderModuleDescriptor) (hal.Shade
 
 	return &ShaderModule{
 		source:         desc.Source,
+		safeMath:       desc.MetalSafeMath,
 		irModule:       &lowered,
 		device:         d,
 		workgroupSizes: workgroupSizes,
@@ -733,7 +734,7 @@ func (d *Device) compileLibrary(module *ShaderModule, layout *PipelineLayout, sp
 		"sizesBuffer", len(out.sizesBindings) > 0,
 	)
 
-	library, errorPtr := d.newLibraryWithSource(mslSource)
+	library, errorPtr := d.newLibraryWithSource(mslSource, module.safeMath)
 	if library == 0 {
 		errMsg := unknownError
 		if errorPtr != 0 {

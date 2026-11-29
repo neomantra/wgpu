@@ -369,6 +369,9 @@ type Range struct {
 
 // ShaderModuleDescriptor describes a shader module.
 type ShaderModuleDescriptor struct {
+	// MetalSafeMath selects safe arithmetic when compiling this module on Metal.
+	MetalSafeMath bool
+
 	// Label is an optional debug name.
 	Label string
 
