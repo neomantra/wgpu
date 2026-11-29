@@ -132,3 +132,27 @@ func TestVulkanStencilAspectCopyLayout(t *testing.T) {
 		Usage:         wgpu.TextureUsageCopyDst | wgpu.TextureUsageCopySrc,
 	}, gputypes.TextureAspectStencilOnly, 8, 4)
 }
+
+// Reusing a cleared scratch attachment across passes must order each
+// render pass's implicit initial layout transition after the previous store.
+// A discarded store still counts as a write for Vulkan synchronization.
+func TestVulkanRepeatedAttachmentClear(t *testing.T) {
+	device := openVulkanCopyDevice(t, 0)
+	_, view := newUsageTexture(t, device, wgpu.TextureUsageRenderAttachment)
+	enc := newEncoder(t, device)
+	for range 3 {
+		pass, err := enc.BeginRenderPass(&wgpu.RenderPassDescriptor{
+			ColorAttachments: []wgpu.RenderPassColorAttachment{{
+				View: view, LoadOp: gputypes.LoadOpClear, StoreOp: gputypes.StoreOpDiscard,
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pass.End(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	submit(t, device, enc)
+	device.Poll(wgpu.PollWait)
+}
