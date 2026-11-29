@@ -400,9 +400,10 @@ var querySetDescriptorDrift = DriftSpec{
 // and Info, which core fills after parsing; no public field produces them.
 var shaderModuleDescriptorDrift = DriftSpec{
 	Mappings: map[string]string{
-		"Label": "Label",
-		"WGSL":  "Source.WGSL",
-		"SPIRV": "Source.SPIRV",
+		"Label":         "Label",
+		"WGSL":          "Source.WGSL",
+		"SPIRV":         "Source.SPIRV",
+		"MetalSafeMath": "MetalSafeMath",
 	},
 	IgnoredOnMirrorOnly: map[string]string{
 		"IR":   "naga IR of Source.WGSL, parsed and validated once by core (hal/descriptor.go:370); no public field produces it",

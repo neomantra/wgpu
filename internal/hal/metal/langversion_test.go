@@ -48,7 +48,7 @@ using namespace metal;
 kernel void fill(device uint* out [[buffer(0)]], uint id [[thread_position_in_grid]]) {
     out[id] = id;
 }
-`)
+`, false)
 	if library == 0 {
 		t.Fatalf("newLibraryWithSource at MSL %v: %s", opts.mslVersion, formatNSError(nsError))
 	}

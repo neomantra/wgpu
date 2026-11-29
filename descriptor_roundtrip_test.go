@@ -336,7 +336,7 @@ func querySetDescriptorFromHAL(h *hal.QuerySetDescriptor) QuerySetDescriptor {
 }
 
 func shaderModuleDescriptorFromHAL(h *hal.ShaderModuleDescriptor) ShaderModuleDescriptor {
-	return ShaderModuleDescriptor{Label: h.Label, WGSL: h.Source.WGSL, SPIRV: copySlice(h.Source.SPIRV)}
+	return ShaderModuleDescriptor{Label: h.Label, WGSL: h.Source.WGSL, SPIRV: copySlice(h.Source.SPIRV), MetalSafeMath: h.MetalSafeMath}
 }
 
 func commandEncoderDescriptorFromHAL(h *hal.CommandEncoderDescriptor) CommandEncoderDescriptor {

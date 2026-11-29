@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Metal: `ShaderModuleDescriptor.MetalSafeMath`** disables unsafe floating-point arithmetic optimizations for
+  that shader module on the pure Go Metal backend: `MTLMathModeSafe`, or fast math off on a runtime that predates
+  `mathMode`. Transcendental functions retain the runtime's precision policy. Other backends ignore the option.
+
 ### Fixed
 
 - **Vulkan: render-pass attachment transitions are ordered after earlier writes.** A render pass that does not load
