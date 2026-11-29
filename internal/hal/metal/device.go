@@ -706,6 +706,8 @@ func (d *Device) compileLibrary(module *ShaderModule, layout *PipelineLayout, sp
 	}
 
 	stageLayout := layout.stage(pipelineStage(spec.stage))
+	// A module may declare runtime arrays used only by other entry points.
+	// naga checks the selected entry point against this stage's sizes slot.
 	if stageLayout.SizesSlot >= 0 {
 		bindings, err := mslmap.RuntimeArrayBindings(stage.IR)
 		if err != nil {
@@ -722,9 +724,6 @@ func (d *Device) compileLibrary(module *ShaderModule, layout *PipelineLayout, sp
 	mslSource, info, err := msl.Compile(stage.IR, options)
 	if err != nil {
 		return nil, fmt.Errorf("metal: failed to compile to MSL: %w", shaderir.BackendError(err))
-	}
-	if info.RequiresSizesBuffer && len(out.sizesBindings) == 0 {
-		return nil, fmt.Errorf("metal: shader requires a buffer sizes argument but no runtime-sized array binding was found")
 	}
 	out.entrypointNames = info.EntryPointNames
 
