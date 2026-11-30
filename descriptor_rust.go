@@ -94,7 +94,8 @@ type ShaderModuleDescriptor struct {
 	SPIRV []uint32 // SPIR-V bytecode (alternative to WGSL)
 
 	// MetalSafeMath disables unsafe floating-point arithmetic optimizations
-	// for this module on the pure Go Metal backend. Other backends ignore it.
+	// for this module on the pure Go Metal backend. Transcendental functions
+	// retain the runtime's precision policy. Other backends ignore this option.
 	MetalSafeMath bool
 }
 
