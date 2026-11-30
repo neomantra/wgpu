@@ -18,31 +18,33 @@ import (
 // given features, or skips the test. The Vulkan HAL converts the byte layout
 // of a buffer-texture copy to texels (bufferRowLength, bufferImageHeight); the
 // other backends have their own paths.
-func openVulkanCopyDevice(t *testing.T, features gputypes.Features) *wgpu.Device {
+func openVulkanCopyDevice(t *testing.T, features gputypes.Features) (*wgpu.Device, *vvlCapture) {
 	t.Helper()
-	flags := enableVulkanValidation(t)
+	cfg := halBackendConfigFor(backendVulkan)
+	flags, vvl := startVulkanValidation(t)
 	instance, err := wgpu.CreateInstance(&wgpu.InstanceDescriptor{Backends: gputypes.BackendsVulkan, Flags: flags})
 	if err != nil {
-		t.Skipf("CreateInstance: %v", err)
+		requireOrSkip(t, cfg, err.Error())
 	}
 	t.Cleanup(instance.Release)
+	requireLayerActive(t, vvl)
 	adapter, err := instance.RequestAdapter(&wgpu.RequestAdapterOptions{PowerPreference: gputypes.PowerPreferenceLowPower})
 	if err != nil {
-		t.Skipf("no adapter: %v", err)
+		requireOrSkip(t, cfg, err.Error())
 	}
 	t.Cleanup(adapter.Release)
 	if info := adapter.Info(); info.Backend != gputypes.BackendVulkan {
-		t.Skipf("no Vulkan adapter (got %s, backend %v)", info.Name, info.Backend)
+		requireOrSkip(t, cfg, "no Vulkan adapter: "+info.Name)
 	}
 	if missing := features &^ adapter.Features(); missing != 0 {
 		t.Skipf("%s lacks features %#x", adapter.Info().Name, uint64(missing))
 	}
 	device, err := adapter.RequestDevice(&wgpu.DeviceDescriptor{RequiredFeatures: features})
 	if err != nil {
-		t.Skipf("RequestDevice: %v", err)
+		requireOrSkip(t, cfg, err.Error())
 	}
 	t.Cleanup(device.Release)
-	return device
+	return device, vvl
 }
 
 // copyLayoutRoundTrip uploads rows of rowBytes bytes to the texture, 256 bytes
@@ -104,7 +106,7 @@ func copyLayoutRoundTrip(t *testing.T, device *wgpu.Device, desc *wgpu.TextureDe
 // texels, 8 bytes) land where bytesPerRow says. bufferRowLength must be
 // blockWidth * (bytesPerRow / blockSize) texels, not bytesPerRow / blockSize.
 func TestVulkanCompressedTextureCopyLayout(t *testing.T) {
-	device := openVulkanCopyDevice(t, gputypes.Features(gputypes.FeatureTextureCompressionBC))
+	device, _ := openVulkanCopyDevice(t, gputypes.Features(gputypes.FeatureTextureCompressionBC))
 	// 16x8 texels: 4 blocks of 8 bytes in a row, 2 block rows.
 	copyLayoutRoundTrip(t, device, &wgpu.TextureDescriptor{
 		Label:         "bc1-layout",
@@ -121,7 +123,7 @@ func TestVulkanCompressedTextureCopyLayout(t *testing.T) {
 // depth/stencil texture has one byte per texel, so bufferRowLength is
 // bytesPerRow, not bytesPerRow / 4.
 func TestVulkanStencilAspectCopyLayout(t *testing.T) {
-	device := openVulkanCopyDevice(t, 0)
+	device, _ := openVulkanCopyDevice(t, 0)
 	copyLayoutRoundTrip(t, device, &wgpu.TextureDescriptor{
 		Label:         "stencil-layout",
 		Size:          wgpu.Extent3D{Width: 8, Height: 4, DepthOrArrayLayers: 1},
@@ -137,22 +139,37 @@ func TestVulkanStencilAspectCopyLayout(t *testing.T) {
 // render pass's implicit initial layout transition after the previous store.
 // A discarded store still counts as a write for Vulkan synchronization.
 func TestVulkanRepeatedAttachmentClear(t *testing.T) {
-	device := openVulkanCopyDevice(t, 0)
-	_, view := newUsageTexture(t, device, wgpu.TextureUsageRenderAttachment)
-	enc := newEncoder(t, device)
-	for range 3 {
-		pass, err := enc.BeginRenderPass(&wgpu.RenderPassDescriptor{
-			ColorAttachments: []wgpu.RenderPassColorAttachment{{
-				View: view, LoadOp: gputypes.LoadOpClear, StoreOp: gputypes.StoreOpDiscard,
-			}},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := pass.End(); err != nil {
-			t.Fatal(err)
-		}
+	device, vvl := openVulkanCopyDevice(t, 0)
+	if !vvl.layerActive() {
+		t.Skip("synchronization validation is required to observe layout hazards")
 	}
-	submit(t, device, enc)
-	device.Poll(wgpu.PollWait)
+	_, color := newUsageTexture(t, device, wgpu.TextureUsageRenderAttachment)
+	depth := newDepthArrayTexture(t, device, "repeated depth clear", gputypes.TextureFormatDepth32Float, wgpu.TextureUsageRenderAttachment, 1, 1)
+	depthView := newSubresourceView(t, device, depth, 0, 0)
+	for _, tc := range []struct {
+		name string
+		pass wgpu.RenderPassDescriptor
+	}{
+		{"color", wgpu.RenderPassDescriptor{ColorAttachments: []wgpu.RenderPassColorAttachment{{
+			View: color, LoadOp: gputypes.LoadOpClear, StoreOp: gputypes.StoreOpDiscard,
+		}}}},
+		{"depth", wgpu.RenderPassDescriptor{DepthStencilAttachment: &wgpu.RenderPassDepthStencilAttachment{
+			View: depthView, DepthLoadOp: gputypes.LoadOpClear, DepthStoreOp: gputypes.StoreOpDiscard, StencilReadOnly: true,
+		}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enc := newEncoder(t, device)
+			for range 3 {
+				pass, err := enc.BeginRenderPass(&tc.pass)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := pass.End(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			submit(t, device, enc)
+			device.Poll(wgpu.PollWait)
+		})
+	}
 }
