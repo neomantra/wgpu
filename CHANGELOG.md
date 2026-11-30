@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   passes that clear the same attachment. Each render pass now declares one external dependency on the color
   attachment output stage and the fragment test stages, for the attachment kinds it has.
   `TestVulkanRepeatedAttachmentClear` covers it under synchronization validation.
+- **Vulkan: `Limits.MaxBufferSize` reports the device's limit.** It is `maxBufferSize` from the maintenance4
+  properties (Vulkan 1.3 or `VK_KHR_maintenance4`), capped by `maxMemoryAllocationSize` from the maintenance3
+  properties because a buffer has to fit in one allocation. A device without maintenance4 keeps the previous value
+  under the same cap, and a Vulkan 1.0 device is unchanged.
 
 ## [0.35.15] - 2026-12-20
 
