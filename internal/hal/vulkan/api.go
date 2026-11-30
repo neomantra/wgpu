@@ -266,6 +266,9 @@ func (i *Instance) EnumerateAdapters(surfaceHint hal.Surface) []hal.ExposedAdapt
 			"apiVersion", fmt.Sprintf("%d.%d.%d", vkVersionMajor(props.ApiVersion), vkVersionMinor(props.ApiVersion), vkVersionPatch(props.ApiVersion)),
 		)
 
+		limits := limitsFromProps(&props)
+		limits.MaxBufferSize = i.bufferSizeLimit(device, adapter.ext, limits.MaxBufferSize)
+
 		adapters = append(adapters, hal.ExposedAdapter{
 			Adapter: adapterForExpose,
 			Info: gputypes.AdapterInfo{
@@ -286,7 +289,7 @@ func (i *Instance) EnumerateAdapters(surfaceHint hal.Surface) []hal.ExposedAdapt
 			Capabilities: hal.Capabilities{
 				// Vulkan records pipeline barriers in the command buffer.
 				RecordsTransitions: true,
-				Limits:             limitsFromProps(&props),
+				Limits:             limits,
 				AlignmentsMask: hal.Alignments{
 					BufferCopyOffset: 4,
 					BufferCopyPitch:  256,
@@ -742,6 +745,33 @@ func downlevelCapabilitiesFromFeatures(features *vk.PhysicalDeviceFeatures) gput
 		Limits:      gputypes.DownlevelLimits{},
 		ShaderModel: gputypes.ShaderModelSm5,
 	}
+}
+
+// bufferSizeLimit uses the buffer-size limit when maintenance4 is available.
+// A buffer still has to fit in one device-memory allocation. Older devices
+// expose only the allocation ceiling, so keep the conservative default there.
+func (i *Instance) bufferSizeLimit(device vk.PhysicalDevice, support *extendedFeatureSupport, fallback uint64) uint64 {
+	if support.apiVersion < vkMakeVersion(1, 1, 0) {
+		return fallback
+	}
+	allocation := vk.PhysicalDeviceMaintenance3Properties{SType: vk.StructureTypePhysicalDeviceMaintenance3Properties}
+	buffer := vk.PhysicalDeviceMaintenance4Properties{SType: vk.StructureTypePhysicalDeviceMaintenance4Properties}
+	if support.apiVersion >= vkMakeVersion(1, 3, 0) || support.extensions["VK_KHR_maintenance4"] {
+		allocation.PNext = (*uintptr)(unsafe.Pointer(&buffer))
+	}
+	props := vk.PhysicalDeviceProperties2{
+		SType: vk.StructureTypePhysicalDeviceProperties2,
+		PNext: (*uintptr)(unsafe.Pointer(&allocation)),
+	}
+	i.cmds.GetPhysicalDeviceProperties2(device, &props)
+	limit := fallback
+	if buffer.MaxBufferSize != 0 {
+		limit = uint64(buffer.MaxBufferSize)
+	}
+	if allocation.MaxMemoryAllocationSize != 0 {
+		limit = min(limit, uint64(allocation.MaxMemoryAllocationSize))
+	}
+	return limit
 }
 
 // limitsFromProps maps Vulkan physical device limits to WebGPU limits.
