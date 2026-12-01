@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Metal: depth and stencil textures use `MTLStorageModePrivate`.** Metal forbids shared storage for depth,
   stencil and depth-stencil textures, and Metal validation rejects it on iOS and Apple Silicon. Single-sample color
   textures on Apple GPUs keep shared storage.
+- **Metal on iOS/iPadOS: macOS-only selectors are guarded.** `MTLDevice` (`isLowPower`, `isHeadless`,
+  `isRemovable`, `isDepth24Stencil8PixelFormatSupported`) and `CAMetalLayer` (`setDisplaySyncEnabled:`) selectors
+  are checked with `respondsToSelector:`, so `GOOS=ios` surfaces and devices run without unrecognised-selector
+  crashes.
 
 ## [0.35.15] - 2026-12-20
 

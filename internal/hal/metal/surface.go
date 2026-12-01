@@ -49,7 +49,7 @@ func (s *Surface) Configure(device hal.Device, config *hal.SurfaceConfiguration)
 		s.format == config.Format && s.device == mtlDevice {
 		s.presentMode = config.PresentMode
 		vsync := config.PresentMode == hal.PresentModeFifo
-		msgSendVoid(s.layer, Sel("setDisplaySyncEnabled:"), argBool(vsync))
+		setDisplaySync(s.layer, vsync)
 		return nil
 	}
 
@@ -106,9 +106,10 @@ func (s *Surface) Configure(device hal.Device, config *hal.SurfaceConfiguration)
 
 	// Set present mode
 	s.presentMode = config.PresentMode
-	// VSync is controlled by displaySyncEnabled (available since macOS 10.13)
+	// VSync is controlled by displaySyncEnabled on macOS (API_UNAVAILABLE on
+	// iOS, tvOS, watchOS, and visionOS, which always sync to the display).
 	vsync := config.PresentMode == hal.PresentModeFifo
-	msgSendVoid(s.layer, Sel("setDisplaySyncEnabled:"), argBool(vsync))
+	setDisplaySync(s.layer, vsync)
 
 	// presentsWithTransaction default is false: normal rendering presents via
 	// [commandBuffer presentDrawable:] from the render goroutine, and enabling
@@ -303,6 +304,15 @@ func (st *SurfaceTexture) NativeHandle() uintptr {
 // This is used by the native backend to attach the drawable to a command buffer.
 func (st *SurfaceTexture) Drawable() ID {
 	return st.drawable
+}
+
+// setDisplaySync sets CAMetalLayer.displaySyncEnabled where the selector
+// exists (macOS 10.13+; API_UNAVAILABLE on iOS, tvOS, watchOS, and visionOS).
+func setDisplaySync(layer ID, enabled bool) {
+	setter := Sel("setDisplaySyncEnabled:")
+	if RespondsToSelector(layer, setter) {
+		msgSendVoid(layer, setter, argBool(enabled))
+	}
 }
 
 // msgSendCGSize sends an Objective-C message with a CGSize argument.
