@@ -3,6 +3,7 @@
 package queue
 
 import (
+	"errors"
 	"syscall/js"
 
 	"github.com/gogpu/wgpu/internal/browser"
@@ -93,6 +94,59 @@ func (q *Queue) WriteTexture(dst *ImageCopyTexture, data []byte, layout *ImageDa
 
 	q.browser.WriteTexture(jsDst, data, jsLayout, jsSize)
 	return nil
+}
+
+// CopyExternalImageSource names the image a copy reads: see the root
+// package's CopyExternalImageSourceInfo.
+type CopyExternalImageSource struct {
+	Source           js.Value
+	OriginX, OriginY uint32
+	FlipY            bool
+}
+
+// CopyExternalImageDest names the texture a copy writes: see the root
+// package's CopyExternalImageDestInfo.
+type CopyExternalImageDest struct {
+	Texture            *resource.Texture
+	MipLevel           uint32
+	Origin             Origin3D
+	ColorSpace         string
+	PremultipliedAlpha bool
+}
+
+// CopyExternalImageToTexture copies an image the page holds into a texture.
+// A released queue or texture is ErrReleased; a source that is no JavaScript
+// object, or a missing size, is an error before the browser is called.
+func (q *Queue) CopyExternalImageToTexture(src *CopyExternalImageSource, dst *CopyExternalImageDest, size *Extent3D) error {
+	if q == nil || q.released || q.browser == nil {
+		return resource.ErrReleased
+	}
+	if src == nil || (src.Source.Type() != js.TypeObject && src.Source.Type() != js.TypeFunction) {
+		return errors.New("wgpu: CopyExternalImageToTexture: the source is not a JavaScript object")
+	}
+	if dst == nil || dst.Texture == nil {
+		return errors.New("wgpu: CopyExternalImageToTexture: no destination texture")
+	}
+	if dst.Texture.Browser() == nil || dst.Texture.IsReleased() {
+		return resource.ErrReleased
+	}
+	if size == nil {
+		return errors.New("wgpu: CopyExternalImageToTexture: no copy size")
+	}
+	return q.browser.CopyExternalImageToTexture(
+		browser.BuildCopyExternalImageSource(src.Source, src.OriginX, src.OriginY, src.FlipY),
+		browser.BuildCopyExternalImageDest(dst.Texture.Browser().Ref(), dst.MipLevel, dst.Origin.X, dst.Origin.Y, dst.Origin.Z, dst.ColorSpace, dst.PremultipliedAlpha),
+		browser.BuildExtent3D(size.Width, size.Height, size.DepthOrArrayLayers),
+	)
+}
+
+// Ref returns the GPUQueue JavaScript object, or undefined for a released or
+// absent queue.
+func (q *Queue) Ref() js.Value {
+	if q == nil || q.released || q.browser == nil {
+		return js.Undefined()
+	}
+	return q.browser.Ref()
 }
 
 // SetSwapchainSuppressed is a no-op on the browser backend.
