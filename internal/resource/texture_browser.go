@@ -45,6 +45,11 @@ func (t *Texture) Browser() *browser.Texture {
 // Format returns the texture format.
 func (t *Texture) Format() gputypes.TextureFormat { return t.format }
 
+// IsReleased reports whether Release has run on the texture.
+func (t *Texture) IsReleased() bool {
+	return t != nil && t.released != nil && t.released.Load()
+}
+
 // Release destroys the texture.
 func (t *Texture) Release() {
 	if t.released == nil || !t.released.CompareAndSwap(false, true) {
@@ -90,6 +95,11 @@ func (v *TextureView) Parent() *Texture {
 // Texture returns the parent Texture that this view was created from.
 // Returns nil if the view has been released.
 func (v *TextureView) Texture() *Texture { return v.texture }
+
+// IsReleased reports whether Release has run on the view.
+func (v *TextureView) IsReleased() bool {
+	return v != nil && v.released != nil && v.released.Load()
+}
 
 // Release marks the texture view for destruction.
 func (v *TextureView) Release() {

@@ -2,7 +2,10 @@
 
 package browser
 
-import "syscall/js"
+import (
+	"fmt"
+	"syscall/js"
+)
 
 // Queue wraps a browser GPUQueue with pre-bound submission and write methods.
 //
@@ -74,4 +77,35 @@ func (q *Queue) WriteTexture(destination js.Value, data []byte, dataLayout js.Va
 	jsArray := js.Global().Get("Uint8Array").New(len(data))
 	js.CopyBytesToJS(jsArray, data)
 	q.fnWriteTexture.Invoke(destination, jsArray, dataLayout, size)
+}
+
+// CopyExternalImageToTexture copies an image the page holds into a texture:
+// GPUQueue.copyExternalImageToTexture(source, destination, copySize).
+//
+// Unlike the queue's other methods the browser throws from this one for
+// reasons a correct program meets: the image is not loaded yet
+// (InvalidStateError), or it is tainted by another origin (SecurityError).
+// syscall/js turns a JavaScript exception into a panic, so the exception is
+// caught here and returned as an error. Validation failures (a destination
+// without RENDER_ATTACHMENT usage, a copy past its edge) are not thrown; they
+// go to the device's error scopes like every other.
+func (q *Queue) CopyExternalImageToTexture(source, destination, size js.Value) (err error) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		if jsErr, ok := r.(js.Error); ok {
+			name, message := jsErr.Get("name"), jsErr.Get("message")
+			if name.Type() == js.TypeString && message.Type() == js.TypeString {
+				err = fmt.Errorf("wgpu: copyExternalImageToTexture: %s: %s", name.String(), message.String())
+				return
+			}
+			err = fmt.Errorf("wgpu: copyExternalImageToTexture: %s", jsErr.Error())
+			return
+		}
+		err = fmt.Errorf("wgpu: copyExternalImageToTexture: %v", r)
+	}()
+	q.ref_.Call("copyExternalImageToTexture", source, destination, size)
+	return nil
 }
