@@ -272,11 +272,12 @@ func (d *Device) CreateTexture(desc *hal.TextureDescriptor) (hal.Texture, error)
 	usage := textureUsageToMTL(desc.Format, desc.Usage)
 	_ = MsgSend(texDesc, Sel("setUsage:"), uintptr(usage))
 
-	// Select storage mode based on GPU family and sample count.
-	// Apple GPU + single-sample → Shared (zero-copy CPU writes, setPurgeableState).
+	// Select storage mode based on GPU family, sample count, and format.
+	// Depth/stencil → Private always (Metal forbids Shared depth/stencil).
+	// Apple GPU + single-sample color → Shared (zero-copy CPU writes, setPurgeableState).
 	// Apple GPU + multisample → Private (MSAA has no Shared benefit).
 	// Non-Apple GPU (Intel/AMD) → Private always (spec requirement for MSAA).
-	storageMode, isShared := textureStorageMode(d.isAppleGPU, sampleCount)
+	storageMode, isShared := textureStorageMode(d.isAppleGPU, sampleCount, desc.Format)
 	_ = MsgSend(texDesc, Sel("setStorageMode:"), uintptr(storageMode))
 
 	raw := MsgSend(d.raw, Sel("newTextureWithDescriptor:"), uintptr(texDesc))

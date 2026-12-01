@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   properties (Vulkan 1.3 or `VK_KHR_maintenance4`), capped by `maxMemoryAllocationSize` from the maintenance3
   properties because a buffer has to fit in one allocation. A device without maintenance4 keeps the previous value
   under the same cap, and a Vulkan 1.0 device is unchanged.
+- **Metal: depth and stencil textures use `MTLStorageModePrivate`.** Metal forbids shared storage for depth,
+  stencil and depth-stencil textures, and Metal validation rejects it on iOS and Apple Silicon. Single-sample color
+  textures on Apple GPUs keep shared storage.
 
 ## [0.35.15] - 2026-12-20
 
