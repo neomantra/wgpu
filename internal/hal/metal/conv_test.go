@@ -303,27 +303,34 @@ func TestTextureStorageMode(t *testing.T) {
 		name         string
 		isAppleGPU   bool
 		sampleCount  uint32
+		format       gputypes.TextureFormat
 		wantMode     MTLStorageMode
 		wantIsShared bool
 	}{
-		{"Apple GPU single-sample", true, 1, MTLStorageModeShared, true},
-		{"Apple GPU multisample 4x", true, 4, MTLStorageModePrivate, false},
-		{"Apple GPU multisample 8x", true, 8, MTLStorageModePrivate, false},
-		{"non-Apple GPU single-sample", false, 1, MTLStorageModePrivate, false},
-		{"non-Apple GPU multisample 4x", false, 4, MTLStorageModePrivate, false},
-		{"Apple GPU zero-sample (treated as single)", true, 0, MTLStorageModeShared, true},
+		{"Apple GPU single-sample color", true, 1, gputypes.TextureFormatRGBA8Unorm, MTLStorageModeShared, true},
+		{"Apple GPU multisample 4x", true, 4, gputypes.TextureFormatRGBA8Unorm, MTLStorageModePrivate, false},
+		{"Apple GPU multisample 8x", true, 8, gputypes.TextureFormatRGBA8Unorm, MTLStorageModePrivate, false},
+		{"non-Apple GPU single-sample", false, 1, gputypes.TextureFormatRGBA8Unorm, MTLStorageModePrivate, false},
+		{"non-Apple GPU multisample 4x", false, 4, gputypes.TextureFormatRGBA8Unorm, MTLStorageModePrivate, false},
+		{"Apple GPU zero-sample (treated as single)", true, 0, gputypes.TextureFormatRGBA8Unorm, MTLStorageModeShared, true},
+		{"Apple GPU single-sample Depth16Unorm", true, 1, gputypes.TextureFormatDepth16Unorm, MTLStorageModePrivate, false},
+		{"Apple GPU single-sample Depth24Plus", true, 1, gputypes.TextureFormatDepth24Plus, MTLStorageModePrivate, false},
+		{"Apple GPU single-sample Depth32Float", true, 1, gputypes.TextureFormatDepth32Float, MTLStorageModePrivate, false},
+		{"Apple GPU single-sample Stencil8", true, 1, gputypes.TextureFormatStencil8, MTLStorageModePrivate, false},
+		{"Apple GPU single-sample Depth24PlusStencil8", true, 1, gputypes.TextureFormatDepth24PlusStencil8, MTLStorageModePrivate, false},
+		{"Apple GPU single-sample Depth32FloatStencil8", true, 1, gputypes.TextureFormatDepth32FloatStencil8, MTLStorageModePrivate, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotMode, gotShared := textureStorageMode(tt.isAppleGPU, tt.sampleCount)
+			gotMode, gotShared := textureStorageMode(tt.isAppleGPU, tt.sampleCount, tt.format)
 			if gotMode != tt.wantMode {
-				t.Errorf("textureStorageMode(%v, %d) mode = %v, want %v",
-					tt.isAppleGPU, tt.sampleCount, gotMode, tt.wantMode)
+				t.Errorf("textureStorageMode(%v, %d, %v) mode = %v, want %v",
+					tt.isAppleGPU, tt.sampleCount, tt.format, gotMode, tt.wantMode)
 			}
 			if gotShared != tt.wantIsShared {
-				t.Errorf("textureStorageMode(%v, %d) isShared = %v, want %v",
-					tt.isAppleGPU, tt.sampleCount, gotShared, tt.wantIsShared)
+				t.Errorf("textureStorageMode(%v, %d, %v) isShared = %v, want %v",
+					tt.isAppleGPU, tt.sampleCount, tt.format, gotShared, tt.wantIsShared)
 			}
 		})
 	}
