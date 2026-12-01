@@ -442,6 +442,16 @@ func MsgSendBool(obj ID, sel SEL, args ...uintptr) bool {
 	return msgSendBool(obj, sel, pointerArgs(args)...)
 }
 
+// RespondsToSelector reports whether obj implements sel. Guard selectors that
+// exist on macOS and are API_UNAVAILABLE(ios) so calling them on iOS returns
+// false instead of throwing NSInvalidArgumentException.
+func RespondsToSelector(obj ID, sel SEL) bool {
+	if obj == 0 || sel == 0 {
+		return false
+	}
+	return MsgSendBool(obj, Sel("respondsToSelector:"), uintptr(sel))
+}
+
 // Retain increments the reference count of an object.
 func Retain(obj ID) ID {
 	if obj == 0 {
