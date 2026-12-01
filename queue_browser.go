@@ -56,6 +56,42 @@ func (q *Queue) WriteTexture(dst *ImageCopyTexture, data []byte, layout *ImageDa
 	return q.impl.WriteTexture(queueImageCopyTexture(dst), data, queueImageDataLayout(layout), queueExtent3D(size))
 }
 
+// CopyExternalImageToTexture copies an image the page holds — a video frame,
+// an ImageBitmap, a canvas — into a texture, converting it to the texture's
+// format on the GPU, with no copy through WebAssembly memory. It exists only
+// in a browser build: it is GPUQueue.copyExternalImageToTexture, and Rust
+// wgpu's Queue::copy_external_image_to_texture.
+//
+// size is the extent to copy, in pixels; it must lie within both the source
+// from its origin and the destination from its origin.
+//
+// A released queue or texture returns ErrReleased. A source the browser
+// cannot read returns an error carrying the browser's exception: an image
+// not yet loaded or a video with no frame yet (InvalidStateError), an image
+// tainted by another origin (SecurityError). Mistakes in the destination or
+// the size are WebGPU validation errors: they are reported through the
+// device's error scopes, as for every other call, and this method returns nil.
+func (q *Queue) CopyExternalImageToTexture(source *CopyExternalImageSourceInfo, destination *CopyExternalImageDestInfo, size *Extent3D) error {
+	if q == nil || q.impl == nil {
+		return ErrReleased
+	}
+	var src *queue.CopyExternalImageSource
+	if source != nil {
+		src = &queue.CopyExternalImageSource{Source: source.Source, OriginX: source.OriginX, OriginY: source.OriginY, FlipY: source.FlipY}
+	}
+	var dst *queue.CopyExternalImageDest
+	if destination != nil {
+		dst = &queue.CopyExternalImageDest{
+			Texture:            textureImpl(destination.Texture),
+			MipLevel:           destination.MipLevel,
+			Origin:             queue.Origin3D(destination.Origin),
+			ColorSpace:         destination.ColorSpace,
+			PremultipliedAlpha: destination.PremultipliedAlpha,
+		}
+	}
+	return q.impl.CopyExternalImageToTexture(src, dst, queueExtent3D(size))
+}
+
 // SetSwapchainSuppressed is a no-op on the browser backend.
 // WebGPU browser API handles swapchain synchronization internally.
 func (q *Queue) SetSwapchainSuppressed(_ bool) {}

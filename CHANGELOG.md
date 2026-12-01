@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Browser: `Queue.CopyExternalImageToTexture`**, the WebGPU `GPUQueue.copyExternalImageToTexture` (Rust wgpu's
+  `Queue::copy_external_image_to_texture`): copy a video frame, an `ImageBitmap` or a canvas into a texture on the
+  GPU, with no pass through WebAssembly memory. A source the browser throws for (not loaded yet, tainted by another
+  origin) comes back as an error with the browser's exception, not a panic. `js/wasm` builds only.
+- **Browser: `JSValue` on `Device`, `Queue`, `Texture`, `TextureView` and `Buffer`**: the `GPUDevice`, `GPUQueue`,
+  `GPUTexture`, `GPUTextureView` and `GPUBuffer` behind them, borrowed, for what wgpu has no method for
+  (`importExternalTexture`, WebXR layers, a page's own WebGPU code). Undefined for a nil, zero or released object.
+  `js/wasm` builds only.
 - **Metal: `ShaderModuleDescriptor.MetalSafeMath`** disables unsafe floating-point arithmetic optimizations for
   that shader module on the pure Go Metal backend: `MTLMathModeSafe`, or fast math off on a runtime that predates
   `mathMode`. Transcendental functions retain the runtime's precision policy. Other backends ignore the option.

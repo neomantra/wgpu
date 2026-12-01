@@ -875,6 +875,41 @@ func BuildImageCopyTexture(texture js.Value, mipLevel uint32, originX, originY, 
 	return obj
 }
 
+// BuildCopyExternalImageSource constructs a JS GPUCopyExternalImageSourceInfo:
+// the image to copy from (an ImageBitmap, ImageData, HTMLImageElement,
+// HTMLVideoElement, VideoFrame, HTMLCanvasElement or OffscreenCanvas), where
+// in it to start, and whether to flip it. A member left at its zero is left
+// out, so the browser applies the specification's default.
+func BuildCopyExternalImageSource(source js.Value, originX, originY uint32, flipY bool) js.Value {
+	obj := newJSObject()
+	obj.Set("source", source)
+	if originX > 0 || originY > 0 {
+		origin := newJSObject()
+		origin.Set("x", originX)
+		origin.Set("y", originY)
+		obj.Set("origin", origin)
+	}
+	if flipY {
+		obj.Set("flipY", true)
+	}
+	return obj
+}
+
+// BuildCopyExternalImageDest constructs a JS GPUCopyExternalImageDestInfo: a
+// GPUTexelCopyTextureInfo with the color space and alpha the copy converts
+// to. An empty colorSpace and a false premultipliedAlpha are left out, which
+// is "srgb" and not premultiplied.
+func BuildCopyExternalImageDest(texture js.Value, mipLevel uint32, originX, originY, originZ uint32, colorSpace string, premultipliedAlpha bool) js.Value {
+	obj := BuildImageCopyTexture(texture, mipLevel, originX, originY, originZ)
+	if colorSpace != "" {
+		obj.Set("colorSpace", colorSpace)
+	}
+	if premultipliedAlpha {
+		obj.Set("premultipliedAlpha", true)
+	}
+	return obj
+}
+
 // BuildExtent3D constructs a JS GPUExtent3DDict for a copy size, with every
 // member set. A zero is an explicit empty extent, as on the native backends;
 // leaving it out would give the dictionary defaults (height and

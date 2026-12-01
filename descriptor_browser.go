@@ -3,6 +3,8 @@
 package wgpu
 
 import (
+	"syscall/js"
+
 	"github.com/gogpu/gputypes"
 )
 
@@ -283,6 +285,44 @@ type ImageCopyTexture struct {
 	MipLevel uint32
 	Origin   Origin3D
 	Aspect   gputypes.TextureAspect
+}
+
+// CopyExternalImageSourceInfo names the image Queue.CopyExternalImageToTexture
+// copies from. It exists only in a browser build.
+//
+// It is the WebGPU specification's GPUCopyExternalImageSourceInfo, and Rust
+// wgpu's CopyExternalImageSourceInfo.
+type CopyExternalImageSourceInfo struct {
+	// Source is the JavaScript object holding the image: an ImageBitmap, an
+	// ImageData, an HTMLImageElement, an HTMLVideoElement, a VideoFrame, an
+	// HTMLCanvasElement or an OffscreenCanvas.
+	Source js.Value
+	// OriginX and OriginY are where in the source the copy starts, in its
+	// pixels from the top left.
+	OriginX, OriginY uint32
+	// FlipY copies the source's rows bottom first.
+	FlipY bool
+}
+
+// CopyExternalImageDestInfo names the texture Queue.CopyExternalImageToTexture
+// copies into, and what the copy converts the image to. It exists only in a
+// browser build.
+//
+// It is the WebGPU specification's GPUCopyExternalImageDestInfo, and Rust
+// wgpu's CopyExternalImageDestInfo.
+type CopyExternalImageDestInfo struct {
+	// Texture receives the image. WebGPU requires it to have both
+	// TextureUsageCopyDst and TextureUsageRenderAttachment, one sample, and a
+	// format the copy can write: rgba8unorm, bgra8unorm, their sRGB forms,
+	// rgba16float and the others the specification lists.
+	Texture  *Texture
+	MipLevel uint32
+	Origin   Origin3D
+	// ColorSpace is the color space the texels are converted to: "srgb" or
+	// "display-p3". Empty means "srgb".
+	ColorSpace string
+	// PremultipliedAlpha stores colors multiplied by their alpha.
+	PremultipliedAlpha bool
 }
 
 // TextureUsageTransition defines a texture usage state transition.
