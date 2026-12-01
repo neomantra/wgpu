@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `js/wasm` builds only.
 - Set `ShaderModuleDescriptor.MetalSafeMath` to disable unsafe floating-point arithmetic optimizations for a shader module on the pure Go Metal backend.
 
+### Fixed
+
+- **Metal on iOS/iPadOS**: allocate depth and stencil textures with `MTLStorageModePrivate` (shared storage is rejected by Metal validation on iOS and Apple Silicon), and guard macOS-only `MTLDevice` (`isLowPower`, `isHeadless`, `isRemovable`, `isDepth24Stencil8PixelFormatSupported`) and `CAMetalLayer` (`setDisplaySyncEnabled:`) selectors with `respondsToSelector:` so `GOOS=ios` surfaces and devices run without unrecognised-selector crashes.
+
 ## [0.35.6] - 2026-11-25
 
 ### Added

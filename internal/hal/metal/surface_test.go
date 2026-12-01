@@ -92,3 +92,61 @@ func TestSurfaceTextureCreateView(t *testing.T) {
 
 	surface.DiscardTexture(acquired.Texture)
 }
+
+// TestMacOSOnlySelectorsSkippedWhenUnavailable verifies that Metal device and
+// CAMetalLayer selectors marked API_UNAVAILABLE(ios) (isLowPower, isHeadless,
+// isRemovable, isDepth24Stencil8PixelFormatSupported, and setDisplaySyncEnabled:)
+// check respondsToSelector: rather than throwing NSInvalidArgumentException
+// when sent to an Objective-C object that does not implement them, and that
+// GOOS=ios classifies Apple SoC GPUs as IntegratedGPU.
+func TestMacOSOnlySelectorsSkippedWhenUnavailable(t *testing.T) {
+	if err := Init(); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+
+	pool := NewAutoreleasePool()
+	defer pool.Drain()
+
+	obj := MsgSend(ID(GetClass("NSObject")), Sel("new"))
+	if obj == 0 {
+		t.Fatal("NSObject new returned nil")
+	}
+	defer Release(obj)
+
+	if RespondsToSelector(obj, Sel("setDisplaySyncEnabled:")) {
+		t.Fatal("NSObject unexpectedly responds to setDisplaySyncEnabled:")
+	}
+	if !RespondsToSelector(obj, Sel("description")) {
+		t.Fatal("NSObject should respond to description")
+	}
+	if DeviceIsLowPower(obj) {
+		t.Error("DeviceIsLowPower(NSObject) = true, want false")
+	}
+	if DeviceIsHeadless(obj) {
+		t.Error("DeviceIsHeadless(NSObject) = true, want false")
+	}
+	if DeviceIsRemovable(obj) {
+		t.Error("DeviceIsRemovable(NSObject) = true, want false")
+	}
+	if DeviceSupportsDepth24Stencil8(obj) {
+		t.Error("DeviceSupportsDepth24Stencil8(NSObject) = true, want false")
+	}
+
+	plainLayer := MsgSend(ID(GetClass("CALayer")), Sel("new"))
+	if plainLayer == 0 {
+		t.Fatal("CALayer new returned nil")
+	}
+	defer Release(plainLayer)
+	// Must not throw NSInvalidArgumentException on an object lacking displaySyncEnabled.
+	setDisplaySync(plainLayer, true)
+
+	if got := classifyDeviceType("ios", false, false, false); got != gputypes.DeviceTypeIntegratedGPU {
+		t.Errorf("classifyDeviceType(ios) = %v, want IntegratedGPU", got)
+	}
+	if got := classifyDeviceType("darwin", false, false, true); got != gputypes.DeviceTypeIntegratedGPU {
+		t.Errorf("classifyDeviceType(darwin, lowPower=true) = %v, want IntegratedGPU", got)
+	}
+	if got := classifyDeviceType("darwin", false, true, false); got != gputypes.DeviceTypeDiscreteGPU {
+		t.Errorf("classifyDeviceType(darwin, removable=true) = %v, want DiscreteGPU", got)
+	}
+}

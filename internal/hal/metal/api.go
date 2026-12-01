@@ -7,6 +7,7 @@ package metal
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/gogpu/gputypes"
 	"github.com/gogpu/wgpu/internal/hal"
@@ -67,23 +68,17 @@ func (i *Instance) EnumerateAdapters(surfaceHint hal.Surface) []hal.ExposedAdapt
 	for _, device := range devices {
 		deviceName := DeviceName(device)
 
-		// Determine device type
-		var deviceType gputypes.DeviceType
-		switch {
-		case DeviceIsHeadless(device):
-			deviceType = gputypes.DeviceTypeOther
-		case DeviceIsRemovable(device), !DeviceIsLowPower(device):
-			deviceType = gputypes.DeviceTypeDiscreteGPU
-		default:
-			deviceType = gputypes.DeviceTypeIntegratedGPU
-		}
+		headless := DeviceIsHeadless(device)
+		removable := DeviceIsRemovable(device)
+		lowPower := DeviceIsLowPower(device)
+		deviceType := classifyDeviceType(runtime.GOOS, headless, removable, lowPower)
 
 		features := adapterFeatures()
 
 		adapter := &Adapter{
 			instance:              i,
 			raw:                   device,
-			formatDepth24Stencil8: MsgSendBool(device, Sel("isDepth24Stencil8PixelFormatSupported")),
+			formatDepth24Stencil8: DeviceSupportsDepth24Stencil8(device),
 			compileOptions:        compileOptions,
 		}
 
@@ -92,9 +87,9 @@ func (i *Instance) EnumerateAdapters(surfaceHint hal.Surface) []hal.ExposedAdapt
 		hal.Logger().Info("metal: adapter found",
 			"name", deviceName,
 			"type", deviceType,
-			"lowPower", DeviceIsLowPower(device),
-			"removable", DeviceIsRemovable(device),
-			"headless", DeviceIsHeadless(device),
+			"lowPower", lowPower,
+			"removable", removable,
+			"headless", headless,
 			"maxBuffer", maxBuf,
 			"depth24Stencil8", adapter.formatDepth24Stencil8,
 		)
@@ -186,6 +181,23 @@ func adapterFeatures() gputypes.Features {
 	features.Insert(gputypes.FeatureDepthClipControl)
 	features.Insert(gputypes.FeatureTextureCompressionBC)
 	return features
+}
+
+// classifyDeviceType maps Metal device properties to WebGPU DeviceType. On iOS
+// all Apple SoC GPUs are integrated and MTLDevice omits isLowPower/isRemovable/
+// isHeadless (Rust wgpu-hal src/metal/adapter.rs).
+func classifyDeviceType(goos string, headless, removable, lowPower bool) gputypes.DeviceType {
+	if goos == "ios" {
+		return gputypes.DeviceTypeIntegratedGPU
+	}
+	switch {
+	case headless:
+		return gputypes.DeviceTypeOther
+	case removable, !lowPower:
+		return gputypes.DeviceTypeDiscreteGPU
+	default:
+		return gputypes.DeviceTypeIntegratedGPU
+	}
 }
 
 // Destroy releases the instance.

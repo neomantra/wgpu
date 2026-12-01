@@ -271,28 +271,44 @@ func DeviceRegistryID(device ID) uint64 {
 	return uint64(MsgSend(device, Sel("registryID")))
 }
 
-// DeviceIsLowPower returns true if the device is low-power.
+// DeviceIsLowPower returns true if the device is low-power (macOS only;
+// API_UNAVAILABLE(ios)).
 func DeviceIsLowPower(device ID) bool {
-	if device == 0 {
+	sel := Sel("isLowPower")
+	if !RespondsToSelector(device, sel) {
 		return false
 	}
-	return MsgSendBool(device, Sel("isLowPower"))
+	return MsgSendBool(device, sel)
 }
 
-// DeviceIsHeadless returns true if the device is headless (no display).
+// DeviceIsHeadless returns true if the device is headless (macOS only;
+// API_UNAVAILABLE(ios)).
 func DeviceIsHeadless(device ID) bool {
-	if device == 0 {
+	sel := Sel("isHeadless")
+	if !RespondsToSelector(device, sel) {
 		return false
 	}
-	return MsgSendBool(device, Sel("isHeadless"))
+	return MsgSendBool(device, sel)
 }
 
-// DeviceIsRemovable returns true if the device is removable (eGPU).
+// DeviceIsRemovable returns true if the device is removable (macOS eGPU only;
+// API_UNAVAILABLE(ios)).
 func DeviceIsRemovable(device ID) bool {
-	if device == 0 {
+	sel := Sel("isRemovable")
+	if !RespondsToSelector(device, sel) {
 		return false
 	}
-	return MsgSendBool(device, Sel("isRemovable"))
+	return MsgSendBool(device, sel)
+}
+
+// DeviceSupportsDepth24Stencil8 reports whether Depth24UnormStencil8 is
+// supported (Intel-era macOS AMD only; API_UNAVAILABLE(ios)).
+func DeviceSupportsDepth24Stencil8(device ID) bool {
+	sel := Sel("isDepth24Stencil8PixelFormatSupported")
+	if !RespondsToSelector(device, sel) {
+		return false
+	}
+	return MsgSendBool(device, sel)
 }
 
 // DeviceMaxBufferLength returns the maximum buffer length for the device.
