@@ -531,6 +531,7 @@ func (q *Queue) Present(surface hal.Surface, texture hal.SurfaceTexture, _ []ima
 	} else {
 		hal.Logger().Debug("metal: presentDrawable committed")
 	}
+	Release(cmdBuffer)
 
 	// Present consumes the surface texture: release both retains taken in
 	// AcquireTexture. The MTLTexture retain is balanced here (not in

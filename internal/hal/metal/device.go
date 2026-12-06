@@ -418,7 +418,9 @@ func (d *Device) DestroyTextureView(view hal.TextureView) {
 		return
 	}
 	if mtlView.raw != 0 {
+		pool := NewAutoreleasePool()
 		Release(mtlView.raw)
+		pool.Drain()
 		mtlView.raw = 0
 	}
 	mtlView.device = nil

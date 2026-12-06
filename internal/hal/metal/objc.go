@@ -840,9 +840,9 @@ func getCompletedHandlerBlockInvoke() uintptr {
 			if blockPtr == 0 {
 				return 0
 			}
-			// Look up blockID via reverse map — no unsafe.Pointer conversion.
+			// Look up and remove blockID via reverse map — no unsafe.Pointer conversion.
 			// Avoids checkptr violation under -race (purego pattern, #293).
-			val, ok := blockPtrToID.Load(blockPtr)
+			val, ok := blockPtrToID.LoadAndDelete(blockPtr)
 			if !ok {
 				return 0
 			}
@@ -942,9 +942,9 @@ func getFrameCompletionBlockInvoke() uintptr {
 			if blockPtr == 0 {
 				return 0
 			}
-			// Look up blockID via reverse map — no unsafe.Pointer conversion.
+			// Look up and remove blockID via reverse map — no unsafe.Pointer conversion.
 			// Avoids checkptr violation under -race (purego pattern, #293).
-			val, ok := blockPtrToID.Load(blockPtr)
+			val, ok := blockPtrToID.LoadAndDelete(blockPtr)
 			if !ok {
 				return 0
 			}
@@ -1056,9 +1056,9 @@ func getGPUCompletionBlockInvoke() uintptr {
 			if blockPtr == 0 {
 				return 0
 			}
-			// Look up blockID via reverse map — no unsafe.Pointer conversion.
+			// Look up and remove blockID via reverse map — no unsafe.Pointer conversion.
 			// Avoids checkptr violation under -race (purego pattern, #293).
-			val, ok := blockPtrToID.Load(blockPtr)
+			val, ok := blockPtrToID.LoadAndDelete(blockPtr)
 			if !ok {
 				return 0
 			}
