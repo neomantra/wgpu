@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `isRemovable`, `isDepth24Stencil8PixelFormatSupported`) and `CAMetalLayer` (`setDisplaySyncEnabled:`) selectors
   are checked with `respondsToSelector:`, so `GOOS=ios` surfaces and devices run without unrecognised-selector
   crashes.
+- **Metal: pass ends and destruction drain their autoreleased objects.** `RenderPassEncoder.End`,
+  `ComputePassEncoder.End`, `CommandBuffer.Destroy` and `Device.DestroyTextureView` run inside an autorelease pool,
+  so `endEncoding` and dealloc no longer accumulate autoreleased driver objects on Go threads that have no run
+  loop.
 
 ## [0.35.15] - 2026-12-20
 

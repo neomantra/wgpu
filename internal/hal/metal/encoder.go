@@ -590,6 +590,8 @@ func (cb *CommandBuffer) Destroy() {
 		return
 	}
 	cb.destroy.Do(func() {
+		pool := NewAutoreleasePool()
+		defer pool.Drain()
 		if cb.raw != 0 {
 			Release(cb.raw)
 			cb.raw = 0
@@ -732,6 +734,8 @@ func (e *RenderPassEncoder) replayPendingState() {
 
 // End finishes the render pass.
 func (e *RenderPassEncoder) End() {
+	pool := NewAutoreleasePool()
+	defer pool.Drain()
 	e.beginNative()
 	if e.raw != 0 {
 		_ = MsgSend(e.raw, Sel("endEncoding"))
@@ -1136,6 +1140,8 @@ type ComputePassEncoder struct {
 // End finishes the compute pass.
 func (e *ComputePassEncoder) End() {
 	if e.raw != 0 {
+		pool := NewAutoreleasePool()
+		defer pool.Drain()
 		_ = MsgSend(e.raw, Sel("endEncoding"))
 		Release(e.raw)
 		e.raw = 0
