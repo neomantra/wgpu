@@ -1699,11 +1699,23 @@ func (d *Device) waitIdle() error {
 	if halDevice == nil {
 		return core.ErrReleased
 	}
-	if err := halDevice.WaitIdle(); err != nil {
+	if err := d.halWaitIdle(halDevice); err != nil {
 		return err
 	}
 	d.maintainAfterIdle()
 	return nil
+}
+
+// halWaitIdle is the device's blocking wait, shared by WaitIdle and
+// Poll(PollWait) so a test fault reaches both. With no fault it is the HAL
+// device's WaitIdle.
+func (d *Device) halWaitIdle(halDevice hal.Device) error {
+	if d.test != nil {
+		if err := d.test.FaultWaitIdle(); err != nil {
+			return err
+		}
+	}
+	return halDevice.WaitIdle()
 }
 
 // MaintainAfterIdle recycles staging buffers and destroys deferred GPU
@@ -1852,7 +1864,7 @@ func (d *Device) Poll(t core.PollType) bool {
 	case core.PollWait:
 		// Wait on the HAL device so all submissions complete, then drain.
 		if halDev, ok := d.core.HalDeviceHandle(); ok {
-			if err := halDev.WaitIdle(); err != nil {
+			if err := d.halWaitIdle(halDev); err != nil {
 				// The wait itself failed: report it to the error-scope sink and
 				// claim no completion. Draining with the all-indices-completed
 				// sentinel after a failed wait would resolve every pending map

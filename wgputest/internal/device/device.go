@@ -38,6 +38,7 @@ type Observer struct {
 type Faults struct {
 	CreateCommandEncoder error
 	WriteBuffer          error
+	WaitIdle             error
 }
 
 // Config is what a public constructor passes to New.
@@ -76,6 +77,7 @@ func New(cfg Config) (*wgpu.Device, *wgpu.Queue, func(), error) {
 		Faults: wgputestbridge.Faults{
 			CreateCommandEncoder: cfg.Faults.CreateCommandEncoder,
 			WriteBuffer:          cfg.Faults.WriteBuffer,
+			WaitIdle:             cfg.Faults.WaitIdle,
 		},
 		Observer: wgputestbridge.Observer(cfg.Observer),
 	}

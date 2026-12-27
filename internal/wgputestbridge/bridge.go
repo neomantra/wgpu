@@ -27,6 +27,7 @@ import (
 type Faults struct {
 	CreateCommandEncoder error
 	WriteBuffer          error
+	WaitIdle             error
 }
 
 // Observer receives the recorded calls. A nil field is not called.
@@ -302,6 +303,9 @@ func (h *Hooks) FaultCreateCommandEncoder() error { return h.Faults.CreateComman
 
 // FaultWriteBuffer returns the configured fault, if any.
 func (h *Hooks) FaultWriteBuffer() error { return h.Faults.WriteBuffer }
+
+// FaultWaitIdle returns the configured fault, if any.
+func (h *Hooks) FaultWaitIdle() error { return h.Faults.WaitIdle }
 
 // nextSeq returns the next global sequence number, starting at 1.
 func (h *Hooks) nextSeq() uint64 { return h.seq.Add(1) }

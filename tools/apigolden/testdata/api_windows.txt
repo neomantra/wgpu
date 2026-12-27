@@ -993,6 +993,7 @@ var ErrUnavailable error
 type Faults struct {
     CreateCommandEncoder error
     WriteBuffer error
+    WaitIdle error
 }
 
 type IndexBufferBind struct {
