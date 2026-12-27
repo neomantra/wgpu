@@ -229,3 +229,31 @@ func TestHalDeviceHandle_NoHAL(t *testing.T) {
 		t.Error("HalDeviceHandle() should return ok=false for device without HAL")
 	}
 }
+
+// A recycled bucket must not keep the rejected buffers reachable: on a lost
+// device no later RegisterPendingMap overwrites its slots.
+func TestRejectPendingMaps_RecycledBucketHoldsNoBuffer(t *testing.T) {
+	halDevice := &mockHALDevice{}
+	device := NewDevice(halDevice, &Adapter{}, gputypes.Features(0), gputypes.DefaultLimits(), "PollTest")
+
+	buf := NewBuffer(mockBuffer{}, device, gputypes.BufferUsageMapRead, 256, "buf")
+	if err := buf.BeginMap(MapModeInternalRead, 0, 256); err != nil {
+		t.Fatalf("BeginMap failed: %v", err)
+	}
+	device.RegisterPendingMap(1, buf)
+
+	if !device.RejectPendingMaps(BufferMapErrKindDeviceLost) {
+		t.Fatal("RejectPendingMaps() = false, want true with a pending map")
+	}
+
+	tr := device.loadMapTracker()
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	for _, bucket := range tr.free {
+		for i, held := range bucket[:cap(bucket)] {
+			if held != nil {
+				t.Errorf("recycled bucket slot %d still holds a buffer", i)
+			}
+		}
+	}
+}

@@ -4,6 +4,7 @@ package core
 
 import (
 	"errors"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -601,5 +602,49 @@ func TestGeneration_Increments(t *testing.T) {
 	gen1 := buf.Generation()
 	if gen1 <= gen0 {
 		t.Errorf("Generation after MarkDestroyed = %d, want > %d", gen1, gen0)
+	}
+}
+
+// RejectMap must change the state and signal the waiter as one step. A
+// goroutine that sees the buffer Idle may map it again, which resets the
+// shared waiter; a signal delivered after that would resolve the new request.
+// A RejectMap that signals after unlocking fails this on most runs, not on
+// all of them; a correct one never fails it.
+func TestRejectMap_SignalsBeforeIdleIsVisible(t *testing.T) {
+	device := NewDevice(&mockHALDevice{}, &Adapter{}, gputypes.Features(0), gputypes.DefaultLimits(), "RejectTest")
+
+	for i := 0; i < 2000; i++ {
+		buf := NewBuffer(mockBuffer{}, device, gputypes.BufferUsageMapRead, 256, "buf")
+		if err := buf.BeginMap(MapModeInternalRead, 0, 256); err != nil {
+			t.Fatalf("BeginMap failed: %v", err)
+		}
+		waiter := buf.Waiter()
+
+		unsignaled := make(chan bool, 1)
+		ready := make(chan struct{})
+		go func() {
+			close(ready)
+			for spins := 0; ; spins++ {
+				state := buf.CurrentMapState()
+				done, _ := waiter.Status()
+				if state == BufferMapStateIdle {
+					unsignaled <- !done
+					return
+				}
+				// Yield now and then: with one core, the loop would
+				// otherwise hold it until the scheduler preempts.
+				if spins&63 == 63 {
+					runtime.Gosched()
+				}
+			}
+		}()
+		<-ready
+
+		if !buf.RejectMap(BufferMapErrKindDeviceLost) {
+			t.Fatal("RejectMap() = false, want true for a pending map")
+		}
+		if <-unsignaled {
+			t.Fatalf("iteration %d: buffer was Idle before its waiter was signaled", i)
+		}
 	}
 }

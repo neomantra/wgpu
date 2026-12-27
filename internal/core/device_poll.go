@@ -206,6 +206,48 @@ func (d *Device) PollMaps(completedIdx uint64) (didWork bool) {
 	}
 }
 
+// RejectPendingMaps fails every pending map, whatever its submission index,
+// with kind, and returns each buffer to Idle. It is for the case PollMaps
+// cannot serve: the device can no longer complete the submissions the maps
+// wait on, so leaving them pending could block their waiters for good.
+//
+// Returns true if any pending map was rejected. Tracker entries whose request
+// was already canceled or resolved are dropped without counting.
+//
+// Thread-safe for concurrent calls: the buckets are taken under the tracker
+// lock and their buffers signaled outside it, as PollMaps does.
+func (d *Device) RejectPendingMaps(kind BufferMapErrorKind) (didWork bool) {
+	t := d.loadMapTracker()
+	if t == nil {
+		return false
+	}
+	t.mu.Lock()
+	buckets := make([][]*Buffer, 0, len(t.buckets))
+	for idx, bufs := range t.buckets {
+		buckets = append(buckets, bufs)
+		delete(t.buckets, idx)
+	}
+	t.mu.Unlock()
+
+	for _, bucket := range buckets {
+		for _, buf := range bucket {
+			if buf != nil && buf.RejectMap(kind) {
+				didWork = true
+			}
+		}
+		// Drop the buffers before recycling: on a lost device no later
+		// RegisterPendingMap overwrites these slots, and a release that
+		// emptied the free-list meanwhile must not get them back.
+		clear(bucket)
+	}
+	t.mu.Lock()
+	for _, bucket := range buckets {
+		t.free = append(t.free, bucket[:0])
+	}
+	t.mu.Unlock()
+	return didWork
+}
+
 // HasPendingMaps reports whether the device has any outstanding map
 // requests. Used by tests and by wgpu.Device.Poll(PollWait) to decide
 // whether it's worth walking the fence.

@@ -452,7 +452,16 @@ func (d *Device) Release() {
 	d.instance = nil
 }
 
-// Poll drives the per-device pending-map triage loop.
+// Poll drives the per-device pending-map triage loop. PollPoll resolves the
+// pending maps whose submissions have completed; PollWait first blocks until
+// every submission has completed. It reports whether any pending map was
+// resolved, successfully or with an error, so false is the normal result when
+// no map was pending.
+//
+// A failed wait is not returned. It is reported to the device's error scopes
+// as an Internal error, and a wait that lost the device also marks the device
+// lost (see LostInfo) and rejects the pending maps with ErrMapDeviceLost. Use
+// WaitIdle for a blocking wait that returns its error.
 func (d *Device) Poll(pollType PollType) bool {
 	if d == nil || d.impl == nil {
 		return false

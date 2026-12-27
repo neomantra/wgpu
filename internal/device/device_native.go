@@ -2257,13 +2257,20 @@ func (d *Device) Poll(t core.PollType) bool {
 				// separate, deliberate entry (D5): a wait that wraps
 				// hal.ErrDeviceLost also latches the loss, first-wins.
 				d.core.ReportError(core.ErrorFilterInternal, "Device.Poll: wait idle: "+err.Error())
+				// A lost device completes nothing more, so a later poll may never
+				// resolve the pending maps: reject them with the device-lost
+				// error rather than leave their waiters blocked. A wait that
+				// failed for another reason may succeed next time, and its maps
+				// stay pending.
+				rejected := false
 				if errors.Is(err, hal.ErrDeviceLost) {
 					d.core.MarkLost(loststate.ReasonUnknown, err.Error())
+					rejected = d.core.RejectPendingMaps(core.BufferMapErrKindDeviceLost)
 				}
 				// Deliver both events after returning from the wait, with no
 				// lock held (C4).
 				d.core.DispatchPending()
-				return false
+				return rejected
 			}
 		}
 		// Drain with a sentinel "all indices completed".

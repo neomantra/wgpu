@@ -399,6 +399,32 @@ func (b *Buffer) ResolveMap(guard SnatchGuard, halDevice hal.Device) {
 	waiter.Signal(nil)
 }
 
+// RejectMap fails a Pending map request with kind and returns the buffer to
+// Idle, without calling the HAL. Called by Device.RejectPendingMaps when a
+// poll may never resolve the request. It reports whether it rejected one.
+//
+// A buffer that is not Pending is left alone: whatever took it out of
+// Pending (Unmap, Destroy, a resolve) already signaled its waiter. Unmap
+// leaves the canceled request's entry in the device tracker, so a buffer
+// mapped again is tracked twice, and signaling for the stale entry would
+// overwrite the live request's result.
+func (b *Buffer) RejectMap(kind BufferMapErrorKind) bool {
+	md := b.ensureMapData()
+	md.mu.Lock()
+	if b.mapState != BufferMapStatePending {
+		md.mu.Unlock()
+		return false
+	}
+	b.mapState = BufferMapStateIdle
+	// Signal under md.mu, so no goroutine sees Idle before the result: one
+	// that did could map the buffer again, which resets this waiter, and the
+	// signal would then resolve the new request. The waiter's lock is a
+	// leaf: BeginMap resets it under md.mu too, and Signal runs no callback.
+	md.waiter.Signal(&BufferMapError{Kind: kind})
+	md.mu.Unlock()
+	return true
+}
+
 // UnmapBuffer transitions the buffer from Mapped or Pending back to Idle.
 //
 //   - Mapped  → Idle : hal.Device.UnmapBuffer is called, generation bumped,
