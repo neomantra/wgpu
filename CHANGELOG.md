@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Metal: `ShaderModuleDescriptor.MetalSafeMath`** disables unsafe floating-point arithmetic optimizations for
   that shader module on the pure Go Metal backend: `MTLMathModeSafe`, or fast math off on a runtime that predates
   `mathMode`. Transcendental functions retain the runtime's precision policy. Other backends ignore the option.
+- **wgputest: `Faults.WaitIdle`.** The fault is returned by the device's blocking wait: by every `Device.WaitIdle`,
+  and inside every `Device.Poll(PollWait)`, which reports a failed wait instead of returning it. Wrapping
+  `wgpu.ErrDeviceLost` simulates a device lost during the wait, so the failure paths of a readback can be tested
+  without losing a real device.
 
 ### Fixed
 
@@ -45,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ComputePassEncoder.End`, `CommandBuffer.Destroy` and `Device.DestroyTextureView` run inside an autorelease pool,
   so `endEncoding` and dealloc no longer accumulate autoreleased driver objects on Go threads that have no run
   loop.
+- **Core: a blocking poll that loses the device rejects the pending maps.** When the wait inside
+  `Device.Poll(PollWait)` failed with a device loss, the device was marked lost but its pending `Buffer.MapAsync`
+  requests stayed pending. A later poll might never resolve them, so `MapPending.Wait` blocked until its context
+  ended, forever with a context that cannot end. They are now rejected with `ErrMapDeviceLost`, the error a
+  destroyed device's pending maps already get, and their buffers return to unmapped. A wait that fails for another
+  reason leaves its maps pending, because a later poll can still resolve them. `Device.Poll`'s doc now says what
+  its result means and points to `Device.WaitIdle` for a wait that returns its error.
 
 ## [0.35.15] - 2026-12-20
 
