@@ -109,11 +109,15 @@ func TestHooksRecordPublicSemantics(t *testing.T) {
 func TestHooksFaults(t *testing.T) {
 	encoderErr := errors.New("encoder refused")
 	writeErr := errors.New("write refused")
-	hooks := NewHooks(Observer{}, Faults{CreateCommandEncoder: encoderErr, WriteBuffer: writeErr})
+	waitErr := errors.New("wait refused")
+	hooks := NewHooks(Observer{}, Faults{CreateCommandEncoder: encoderErr, WriteBuffer: writeErr, WaitIdle: waitErr})
 	if err := hooks.FaultCreateCommandEncoder(); !errors.Is(err, encoderErr) {
 		t.Errorf("encoder fault = %v, want %v", err, encoderErr)
 	}
 	if err := hooks.FaultWriteBuffer(); !errors.Is(err, writeErr) {
 		t.Errorf("write fault = %v, want %v", err, writeErr)
+	}
+	if err := hooks.FaultWaitIdle(); !errors.Is(err, waitErr) {
+		t.Errorf("wait fault = %v, want %v", err, waitErr)
 	}
 }

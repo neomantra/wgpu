@@ -47,6 +47,7 @@ func newDevice(name string, open backend.Opener, opts []Option) (*wgpu.Device, *
 		Faults: device.Faults{
 			CreateCommandEncoder: cfg.faults.CreateCommandEncoder,
 			WriteBuffer:          cfg.faults.WriteBuffer,
+			WaitIdle:             cfg.faults.WaitIdle,
 		},
 		Observer: observerFor(cfg.recorder),
 	})

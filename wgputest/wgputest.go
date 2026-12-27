@@ -59,6 +59,11 @@ type Faults struct {
 	CreateCommandEncoder error
 	// WriteBuffer is returned by every Queue.WriteBuffer.
 	WriteBuffer error
+	// WaitIdle is returned by the device's blocking wait: by every
+	// Device.WaitIdle, and inside every Device.Poll(PollWait), which reports
+	// a failed wait instead of returning it. Wrap wgpu.ErrDeviceLost to
+	// simulate a device lost during the wait.
+	WaitIdle error
 }
 
 // Option configures a constructor.

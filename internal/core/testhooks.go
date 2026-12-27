@@ -39,4 +39,7 @@ type TestHooks interface {
 	Submitted(submissionIndex uint64, commandBuffers int)
 	FaultCreateCommandEncoder() error
 	FaultWriteBuffer() error
+	// FaultWaitIdle is consulted by the device's blocking wait, in
+	// Device.WaitIdle and in Device.Poll(PollWait).
+	FaultWaitIdle() error
 }
