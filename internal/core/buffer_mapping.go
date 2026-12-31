@@ -416,9 +416,12 @@ func (b *Buffer) RejectMap(kind BufferMapErrorKind) bool {
 		return false
 	}
 	b.mapState = BufferMapStateIdle
-	waiter := md.waiter
+	// Signal under md.mu, so no goroutine sees Idle before the result: one
+	// that did could map the buffer again, which resets this waiter, and the
+	// signal would then resolve the new request. The waiter's lock is a
+	// leaf: BeginMap resets it under md.mu too, and Signal runs no callback.
+	md.waiter.Signal(&BufferMapError{Kind: kind})
 	md.mu.Unlock()
-	waiter.Signal(&BufferMapError{Kind: kind})
 	return true
 }
 

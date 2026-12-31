@@ -208,6 +208,10 @@ func (d *Device) RejectPendingMaps(kind BufferMapErrorKind) (didWork bool) {
 				didWork = true
 			}
 		}
+		// Drop the buffers before recycling: on a lost device no later
+		// RegisterPendingMap overwrites these slots, so the tracker would
+		// keep the rejected buffers reachable.
+		clear(bucket)
 	}
 	t.mu.Lock()
 	for _, bucket := range buckets {
